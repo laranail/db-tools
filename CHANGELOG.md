@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed -- `brick/money` and `spatie/laravel-sluggable` are suggested, not required
+
+- Both moved out of `require` into `require-dev` plus `suggest`. Each is used by exactly one file --
+  `Casts\CastMoney` and `Concerns\HasSlug` -- so requiring them installed money handling and a
+  slug package in an application that wanted a schema helper. Nothing is removed: with the package
+  installed, both features behave exactly as before.
+- `Casts\CastMoney` refuses with `MissingOptionalDependencyException`, which names the
+  `composer require` to run, instead of failing with "class not found". The check sits behind an
+  overridable `moneyIsAvailable()`, which is how the refusal is tested with the library installed.
+- `Concerns\HasSlug` cannot refuse that way: it `use`s spatie's trait, and a trait is resolved when
+  the class is compiled, so a model using it without the package fails to load. The trait's docblock
+  and `docs/installation.md` say so. Only a model that opts in is affected.
+- Neither is replaced by hand. Money in a float, or in an integer whose scale lives somewhere else,
+  is the defect `CastMoney` exists to prevent, so the dependency is the feature. And `Str::slug()`
+  makes a slug from a string, while the trait generates one on save and appends a numeric suffix
+  until it is unique -- not the same job.
+- **`ramsey/uuid` and `symfony/uid` stay in `require`, and cost an install nothing**: measured
+  2026-12-11 in the installed `laravel/framework`, it requires `ramsey/uuid ^4.7` and
+  `symfony/uid ^7.4 || ^8.0` itself -- they are what `Str::uuid()` and `Str::ulid()` return. They are
+  declared because this package calls them directly, and `Uuid::uuid1()`, `uuid3()` and `uuid5()`
+  have no helper on `Str`. A test asserts the framework still requires both, so if a release drops
+  either, the decision gets made again rather than inherited.
+- `tests/Unit/Architecture/OptionalDependencyTest.php` holds all of it: neither package in `require`,
+  both in `suggest` and `require-dev`, each library confined to its one file (with a positive control
+  that the file does use it, so deleting the feature cannot pass), and the cast's refusal naming the
+  install command. Four breaks proven red.
+
 ### Added
 
 - **`HasSchemaOperations::addMissingColumns()`** adds every column of a set that

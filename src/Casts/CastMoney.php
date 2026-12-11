@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Simtabi\Laranail\DbTools\Exceptions\MoneyCurrencyException;
 use Illuminate\Contracts\Database\Eloquent\SerializesCastableAttributes;
+use Simtabi\Laranail\DbTools\Exceptions\MissingOptionalDependencyException;
 
 /**
  * Cast an integer "minor unit" column (e.g. cents) to a brick/money
@@ -60,6 +61,8 @@ class CastMoney implements CastsAttributes, SerializesCastableAttributes
      */
     public function get(Model $model, string $key, mixed $value, array $attributes): ?Money
     {
+        $this->assertMoneyIsAvailable();
+
         if ($value === null) {
             return null;
         }
@@ -77,6 +80,8 @@ class CastMoney implements CastsAttributes, SerializesCastableAttributes
      */
     public function set(Model $model, string $key, mixed $value, array $attributes): ?int
     {
+        $this->assertMoneyIsAvailable();
+
         if ($value === null) {
             return null;
         }
@@ -110,6 +115,8 @@ class CastMoney implements CastsAttributes, SerializesCastableAttributes
      */
     public function serialize(Model $model, string $key, mixed $value, array $attributes): ?array
     {
+        $this->assertMoneyIsAvailable();
+
         if ($value === null) {
             return null;
         }
@@ -125,6 +132,32 @@ class CastMoney implements CastsAttributes, SerializesCastableAttributes
             'amount'   => (string) $value->getAmount(),
             'currency' => $value->getCurrency()->getCurrencyCode(),
         ];
+    }
+
+    /**
+     * Whether `brick/money` is installed.
+     *
+     * `brick/money` is suggested, not required: an application that casts no money should not
+     * install a money library for a package it uses to read a schema. A subclass can override this
+     * to prove the refusal below without uninstalling anything.
+     */
+    protected function moneyIsAvailable(): bool
+    {
+        return class_exists(Money::class);
+    }
+
+    /**
+     * @throws MissingOptionalDependencyException
+     */
+    private function assertMoneyIsAvailable(): void
+    {
+        if ($this->moneyIsAvailable()) {
+            return;
+        }
+
+        // Not rewritten without brick/money: money in a float, or in an int with the scale carried
+        // somewhere else, is the defect this cast exists to prevent. The dependency is the feature.
+        throw MissingOptionalDependencyException::package('brick/money', 'Casting an attribute to money');
     }
 
     /**
