@@ -13,6 +13,15 @@ use Spatie\Sluggable\HasSlug as SpatieHasSlug;
  * Opinionated wrapper around spatie/laravel-sluggable with configurable
  * source/destination columns plus slug lookup helpers.
  *
+ * **`spatie/laravel-sluggable` is suggested, not required**, so a model using this trait needs
+ * `composer require spatie/laravel-sluggable`. Without it the model fails to load with
+ * "Trait Spatie\Sluggable\HasSlug not found": a trait is resolved when the class is compiled, so
+ * unlike {@see \Simtabi\Laranail\DbTools\Casts\CastMoney} this cannot refuse with a message of
+ * its own. Only a model that opts in is affected; the rest of the package does not load it.
+ *
+ * `Str::slug()` is not a substitute. It makes a slug out of a string; this generates one on save,
+ * from the configured source column, and appends a numeric suffix until it is unique.
+ *
  * Override the source/destination either with the `$slugSrcInputName` /
  * `$slugDestColumnName` properties or `setSlugSrcInputName()` /
  * `setSlugDestColumnName()` methods.

@@ -38,16 +38,15 @@
     },
     "require": {
         "php": "^8.4.1 || ^8.5",
-        "brick/money": "^0.13 || ^0.14 || ^0.15",
         "illuminate/database": "^13.0",
         "illuminate/support": "^13.0",
         "laravel/framework": "^13.0",
         "ramsey/uuid": "^4.7",
-        "spatie/laravel-sluggable": "^4.0",
         "symfony/uid": "^7.0 || ^8.0",
         "laranail/package-tools": "^0.1.15"
     },
     "require-dev": {
+        "brick/money": "^0.13 || ^0.14 || ^0.15",
         "larastan/larastan": "^3.0",
         "laravel/pint": "^1.30",
         "mockery/mockery": "^1.6",
@@ -56,7 +55,8 @@
         "phpstan/phpstan": "^2.0",
         "phpunit/phpunit": "^12.5",
         "rector/rector": "^2.5.8",
-        "roave/security-advisories": "dev-latest"
+        "roave/security-advisories": "dev-latest",
+        "spatie/laravel-sluggable": "^4.0"
     },
     "autoload": {
         "psr-4": {
@@ -124,7 +124,9 @@
     "minimum-stability": "dev",
     "prefer-stable": true,
     "suggest": {
-        "fakerphp/faker": "Enables the Faker generator in Seeding\\Concerns\\InteractsWithSeedFiles. Not required \u2014 seed fixtures work without it."
+        "brick/money": "Required by Casts\\CastMoney (^0.13 || ^0.14 || ^0.15): exact, currency-aware money stored as minor units.",
+        "fakerphp/faker": "Enables the Faker generator in Seeding\\Concerns\\InteractsWithSeedFiles. Not required \u2014 seed fixtures work without it.",
+        "spatie/laravel-sluggable": "Required by Concerns\\HasSlug (^4.0): generates a unique slug on save."
     },
     "repositories": [
         {

@@ -21,6 +21,7 @@ use Simtabi\Laranail\DbTools\Facades\DbToolsFacade;
 use Simtabi\Laranail\DbTools\Console\DbToolsCommand;
 use Simtabi\Laranail\DbTools\Schema\BlueprintMacros;
 use Simtabi\Laranail\DbTools\Schema\SchemaReadiness;
+use Simtabi\Laranail\DbTools\Casts\BrickMoneyFactory;
 use Simtabi\Laranail\DbTools\Schema\FieldGroupMacros;
 use Simtabi\Laranail\DbTools\Events\DatabaseAvailable;
 use Simtabi\Laranail\DbTools\Schema\AuditColumnsMacro;
@@ -40,6 +41,7 @@ use Simtabi\Laranail\DbTools\Schema\SoftDeletesWithUndoMacro;
 use Illuminate\Database\Schema\Blueprint as IlluminateBlueprint;
 use Simtabi\Laranail\DbTools\Http\Middleware\EnsureSchemaIsReady;
 use Simtabi\Laranail\DbTools\Migrations\GuardsDestructiveCommands;
+use Simtabi\Laranail\DbTools\Casts\Contracts\MoneyFactoryInterface;
 use Simtabi\Laranail\Package\Tools\Providers\PackageServiceProvider;
 use Simtabi\Laranail\DbTools\Backup\Contracts\BackupManagerInterface;
 use Simtabi\Laranail\DbTools\Schema\Contracts\SchemaReadinessInterface;
@@ -84,6 +86,18 @@ final class DbToolsServiceProvider extends PackageServiceProvider
 
         // Files
         $this->app->singleton(DatabaseFileServiceInterface::class, DatabaseFileService::class);
+
+        // Money casting.
+        //
+        // singletonIf, not singleton: an application that binds its own factory in a provider
+        // registered before this one keeps it, which is the ordering a published config and a
+        // custom Context usually arrive in. Decorating the shipped one is `extend()`.
+        //
+        // Bound unconditionally, and resolved only when a money cast is first used, so an
+        // application that casts no money never loads brick/money -- and one that does, without the
+        // package installed, is refused by CastMoney with the install command rather than by a
+        // "class not found" from in here.
+        $this->app->singletonIf(MoneyFactoryInterface::class, BrickMoneyFactory::class);
 
         // Schema / Inspection
         $this->app->singleton(DatabaseSchemaInspectorInterface::class, DatabaseSchemaInspector::class);
