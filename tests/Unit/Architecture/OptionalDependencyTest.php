@@ -23,10 +23,26 @@ use Simtabi\Laranail\DbTools\Exceptions\MissingOptionalDependencyException;
  */
 final class OptionalDependencyTest extends TestCase
 {
-    /** Package name => the one file in src/ allowed to reference it. */
+    /**
+     * Package name => every file in src/ allowed to reference it.
+     *
+     * brick/money names three, and all three are the money cast: the cast itself (its `Money`
+     * return type, and the `class_exists` that reports the package missing), the factory contract
+     * (its signatures), and the shipped factory (the only place that calls brick at all). Keeping
+     * the list exact is the point -- a fourth entry would mean the rest of the package had started
+     * to need a suggested package.
+     *
+     * @var array<string, list<string>>
+     */
     private const array OPTIONAL = [
-        'brick/money'              => 'src/Casts/CastMoney.php',
-        'spatie/laravel-sluggable' => 'src/Concerns/HasSlug.php',
+        'brick/money' => [
+            'src/Casts/CastMoney.php',
+            'src/Casts/BrickMoneyFactory.php',
+            'src/Casts/Contracts/MoneyFactoryInterface.php',
+        ],
+        'spatie/laravel-sluggable' => [
+            'src/Concerns/HasSlug.php',
+        ],
     ];
 
     private const array NAMESPACES = [
@@ -74,16 +90,29 @@ final class OptionalDependencyTest extends TestCase
             foreach ($files as $file) {
                 $relative = 'src/' . ltrim(str_replace(dirname(__DIR__, 3) . '/src', '', $file), '/');
 
-                if ($relative !== $allowed && str_contains((string) file_get_contents($file), $needle)) {
+                if (! in_array($relative, $allowed, true) && str_contains((string) file_get_contents($file), $needle)) {
                     $offenders[] = $relative;
                 }
             }
 
-            self::assertSame([], $offenders, "[{$package}] is suggested, so only {$allowed} may reference {$needle}");
+            sort($offenders);
 
-            // Positive control: the one file allowed to use it must actually use it, or this test
-            // would pass just as happily if the feature had been deleted.
-            self::assertStringContainsString($needle, (string) file_get_contents(dirname(__DIR__, 3) . '/' . $allowed));
+            self::assertSame(
+                [],
+                $offenders,
+                "[{$package}] is suggested, so only " . implode(', ', $allowed) . " may reference {$needle}",
+            );
+
+            // Positive control: every file allowed to use it must actually use it, or this test
+            // would pass just as happily if the feature had been deleted -- and a stale entry would
+            // quietly license a file that no longer has anything to do with money.
+            foreach ($allowed as $allowedFile) {
+                self::assertStringContainsString(
+                    $needle,
+                    (string) file_get_contents(dirname(__DIR__, 3) . '/' . $allowedFile),
+                    "[{$allowedFile}] is listed as a user of {$package} but does not reference {$needle}",
+                );
+            }
         }
     }
 

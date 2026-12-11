@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed -- `CastMoney` takes its `Money` instances from an injectable factory
+
+- New `Casts\Contracts\MoneyFactoryInterface` (`ofMinorUnits`, `ofMajorUnits`,
+  `roundToMinorUnits`) with `Casts\BrickMoneyFactory` as the shipped implementation: brick/money
+  with half-up rounding, which is exactly what the cast did before. The provider binds it
+  `singletonIf`, so an application that binds its own factory first keeps it.
+- The cast calls no static `Money::ofMinor()` or `BigDecimal::of()` any more. It takes the factory
+  from its second constructor argument, else the container binding, else a plain
+  `BrickMoneyFactory` -- so a model's casts keep working in a container where this package's
+  provider was never registered. The container is consulted lazily and memoised per cast instance,
+  because Eloquent builds a cast from its string arguments before the application is necessarily
+  booted.
+- **Why**: the money `Context` (two decimals, or four for a crypto balance) and the rounding mode
+  are the application's decisions, and a static call is not a decision anyone else can take part
+  in. Decorate with `app()->extend(MoneyFactoryInterface::class, ...)` to keep the shipped behaviour
+  and change one part of it; `docs/tools/casts.md` has a worked example.
+- **No behaviour changes and no signature changes.** `get()` still returns `?Money`, `set()` still
+  returns `?int`, every exception type and code is unchanged, and the cast still refuses with
+  `MissingOptionalDependencyException` -- before the factory is resolved, so an absent brick/money
+  is still reported with the `composer require` to run rather than as a binding failure.
+  `moneyIsAvailable()` stays as it was.
+- The contract names `Brick\Money\Money` in its signatures on purpose: this is the brick/money
+  cast, and typing it as `object` would widen `get()`'s return type and advertise a
+  library-agnostic cast that does not exist. `brick/money` is now named in three `src/` files, all
+  three of them the money feature, and `OptionalDependencyTest` fails on a fourth.
+- `tests/Unit/Casts/MoneyFactoryTest.php` covers all three routes, an Eloquent-constructed cast
+  reaching the container binding, decoration changing the stored integer, a container with no
+  binding at all, and the ordering of the availability check. Nine breaks proven red.
+
 ### Changed -- `brick/money` and `spatie/laravel-sluggable` are suggested, not required
 
 - Both moved out of `require` into `require-dev` plus `suggest`. Each is used by exactly one file --

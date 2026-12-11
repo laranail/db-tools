@@ -107,6 +107,79 @@ $wallet->balance = 250.50;
 { "amount": "19.99", "currency": "USD" }
 ```
 
+### Supplying the money factory
+
+Every `Money` the cast builds, and the one piece of decimal rounding it needs, come from a
+`Casts\Contracts\MoneyFactoryInterface`. The shipped implementation is
+`Casts\BrickMoneyFactory`: brick/money with half-up rounding, which is what the cast did before the
+seam existed. Replace or decorate it when the `Context` or the rounding mode is your decision rather
+than this package's — a four-decimal context for a crypto balance, a currency list of your own, or
+rounding down because that is what your ledger does.
+
+It is taken from three places, in this order.
+
+**Construction**, for a cast you build yourself:
+
+```php
+new CastMoney('USD', new MyMoneyFactory());
+```
+
+Eloquent passes cast arguments as strings (`CastMoney::class.':EUR'`), so this route is only open to
+a cast you construct or subclass — which is how a test injects one.
+
+**The container**, for every money cast in the application at once:
+
+```php
+$this->app->singleton(MoneyFactoryInterface::class, MyMoneyFactory::class);
+```
+
+Bind it in a provider registered before this package's and it is left alone: the binding here is
+`singletonIf`.
+
+**Decoration**, to keep the shipped behaviour and change one part of it:
+
+```php
+$this->app->extend(
+    MoneyFactoryInterface::class,
+    fn (MoneyFactoryInterface $inner): MoneyFactoryInterface => new class($inner) implements MoneyFactoryInterface {
+        public function __construct(private readonly MoneyFactoryInterface $inner) {}
+
+        public function ofMinorUnits(int $minor, string $currency): Money
+        {
+            return $this->inner->ofMinorUnits($minor, $currency);
+        }
+
+        public function ofMajorUnits(string $amount, string $currency): Money
+        {
+            return Money::of($amount, $currency, roundingMode: RoundingMode::Floor);
+        }
+
+        public function roundToMinorUnits(mixed $value, string $attribute): int
+        {
+            return $this->inner->roundToMinorUnits($value, $attribute);
+        }
+    },
+);
+```
+
+Where neither route applies — a model whose casts run in a container this package's provider never
+registered — the cast uses a plain `BrickMoneyFactory`, so nothing has to be wired for the default
+to work.
+
+Two things to hold to when writing one:
+
+- **Both factory methods must round the same way.** `set()` reaches them by different branches for
+  the same assigned value, so assigning `Money::of('1.2345', 'USD', new CustomContext(4))` and
+  assigning the string `'1.2345'` have to store the same integer. A factory that rounds them
+  differently makes a write-then-read round trip lose money quietly.
+- **`roundToMinorUnits()` rounds; it never truncates.** `(int) '1050.7'` is 1050, which is the same
+  defect by another route.
+
+The contract names `Brick\Money\Money` in its signatures on purpose. This is the brick/money cast;
+typing it as `object` would widen `CastMoney::get()`'s return type and advertise a cast that works
+with any money library, which is not what it is. The seam decides **how** a `Money` is built, not
+which library builds it.
+
 ## `CastDatetime`
 
 Timezone-aware datetime cast. Values are **stored in UTC** and **presented in

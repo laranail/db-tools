@@ -6,13 +6,12 @@ namespace Simtabi\Laranail\DbTools\Casts;
 
 use BackedEnum;
 use Brick\Money\Money;
-use Brick\Math\BigDecimal;
-use Brick\Math\RoundingMode;
 use InvalidArgumentException;
-use Brick\Math\Exception\MathException;
+use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Simtabi\Laranail\DbTools\Exceptions\MoneyCurrencyException;
+use Simtabi\Laranail\DbTools\Casts\Contracts\MoneyFactoryInterface;
 use Illuminate\Contracts\Database\Eloquent\SerializesCastableAttributes;
 use Simtabi\Laranail\DbTools\Exceptions\MissingOptionalDependencyException;
 
@@ -43,6 +42,19 @@ use Simtabi\Laranail\DbTools\Exceptions\MissingOptionalDependencyException;
  * `$model->price = 12.34` stores `1234`. Assigning a `Money` instance stores its
  * minor amount directly. Both round half-up; neither silently truncates.
  *
+ * ## Where the Money instances come from
+ *
+ * Every `Money` this cast builds, and the one piece of decimal rounding it needs, come from a
+ * {@see MoneyFactoryInterface} rather than from static calls, so the `Context` and rounding mode are
+ * the application's to decide. It is taken from, in order: the second constructor argument; the
+ * container binding, which the service provider fills with {@see BrickMoneyFactory} and which
+ * `extend()` can decorate; or a plain `BrickMoneyFactory`, so a model's casts keep working where
+ * this package's provider was never registered.
+ *
+ * Eloquent passes cast arguments as strings (`CastMoney::class.':EUR'`), so the factory argument is
+ * reachable only by hand-constructing the cast — which is what a test does. Everything resolved
+ * through the container applies to every money cast in the application at once.
+ *
  * @implements CastsAttributes<Money|null, int|null>
  */
 class CastMoney implements CastsAttributes, SerializesCastableAttributes
@@ -52,7 +64,14 @@ class CastMoney implements CastsAttributes, SerializesCastableAttributes
      */
     private const string COLUMN_PREFIX = '@';
 
-    public function __construct(private readonly ?string $currency = null) {}
+    public function __construct(
+        private readonly ?string $currency = null,
+        /**
+         * The factory in use, once resolved. Not readonly: it is memoised on first use, because Eloquent
+         * constructs a cast with its string arguments only and never with a collaborator.
+         */
+        private ?MoneyFactoryInterface $money = null,
+    ) {}
 
     /**
      * Read minor units from storage as a Money value object.
@@ -67,7 +86,7 @@ class CastMoney implements CastsAttributes, SerializesCastableAttributes
             return null;
         }
 
-        return Money::ofMinor(
+        return $this->money()->ofMinorUnits(
             $this->toMinorUnits($value, $key),
             $this->currencyFor($key, $attributes),
         );
@@ -96,7 +115,8 @@ class CastMoney implements CastsAttributes, SerializesCastableAttributes
         }
 
         if (is_int($value) || is_float($value) || (is_string($value) && is_numeric($value))) {
-            return Money::of((string) $value, $this->currencyForWrite($key, $attributes), roundingMode: RoundingMode::HalfUp)
+            return $this->money()
+                ->ofMajorUnits((string) $value, $this->currencyForWrite($key, $attributes))
                 ->getMinorAmount()
                 ->toInt();
         }
@@ -122,7 +142,7 @@ class CastMoney implements CastsAttributes, SerializesCastableAttributes
         }
 
         if (! $value instanceof Money) {
-            $value = Money::ofMinor(
+            $value = $this->money()->ofMinorUnits(
                 $this->toMinorUnits($value, $key),
                 $this->currencyFor($key, $attributes),
             );
@@ -147,6 +167,28 @@ class CastMoney implements CastsAttributes, SerializesCastableAttributes
     }
 
     /**
+     * The money factory, resolved once per cast instance.
+     *
+     * The container is consulted lazily rather than in the constructor because Eloquent builds a
+     * cast from its string arguments, before the application is necessarily booted. `bound()` is
+     * checked rather than catching a resolution failure: a model's casts must work in a plain
+     * container where this package's provider was never registered, and a swallowed exception there
+     * would hide a genuinely broken binding somebody else made.
+     */
+    private function money(): MoneyFactoryInterface
+    {
+        if ($this->money instanceof MoneyFactoryInterface) {
+            return $this->money;
+        }
+
+        $container = Container::getInstance();
+
+        return $this->money = $container->bound(MoneyFactoryInterface::class)
+            ? $container->make(MoneyFactoryInterface::class)
+            : new BrickMoneyFactory;
+    }
+
+    /**
      * @throws MissingOptionalDependencyException
      */
     private function assertMoneyIsAvailable(): void
@@ -161,7 +203,7 @@ class CastMoney implements CastsAttributes, SerializesCastableAttributes
     }
 
     /**
-     * Coerce a stored value to whole minor units.
+     * Coerce a stored value to whole minor units, through the factory.
      *
      * Rounds rather than casts. `(int) '1050.7'` is 1050, which loses money
      * quietly and makes a write-then-read round trip non-idempotent against the
@@ -169,11 +211,7 @@ class CastMoney implements CastsAttributes, SerializesCastableAttributes
      */
     private function toMinorUnits(mixed $value, string $key): int
     {
-        try {
-            return BigDecimal::of($value)->toScale(0, RoundingMode::HalfUp)->toInt();
-        } catch (MathException $e) {
-            throw MoneyCurrencyException::invalidMinorAmount($key, $e->getMessage());
-        }
+        return $this->money()->roundToMinorUnits($value, $key);
     }
 
     /**

@@ -117,6 +117,36 @@ Concretely, for this package:
 - `BackupManagerInterface` — `backup`, `restore`, `supportsDriver`.
 - `BackupDriverInterface` — `backup(array $config, string $path)`, `supports`.
 
+**`Casts/Contracts/`**
+
+- `MoneyFactoryInterface` — `ofMinorUnits`, `ofMajorUnits`, `roundToMinorUnits`.
+
+### Why the money cast takes a factory
+
+`CastMoney` used to call `Money::ofMinor()` and `BigDecimal::of()` statically, which decided two
+things inside this package that belong to the application: the money `Context` — two decimals, or
+four for a crypto balance — and the rounding mode. A static call is not a decision anyone else can
+take part in, and the cast's own tests had to construct a `CustomContext` and feed it in through a
+model attribute to exercise either one.
+
+So the three operations the cast needs became a contract with one shipped implementation,
+`BrickMoneyFactory`, bound `singletonIf` so an application's own binding wins. That leaves
+`brick/money` called from exactly one file, which is what keeps the package honest about it being a
+suggestion rather than a requirement, and it is asserted:
+`tests/Unit/Architecture/OptionalDependencyTest.php` lists the three files allowed to name `Brick\`
+and fails on a fourth, with a positive control that each listed file still names it.
+
+This is one interface with one implementation, which is normally a finding here rather than a
+design. Three things make it a seam and not foresight: the cast is its caller today, decoration
+through `extend()` is a documented route with a test behind it, and the alternative — typing the
+contract as `object` with accessors — would widen `CastMoney::get()`'s return type and claim a
+library-agnostic money cast the package does not have. The contract names `Brick\Money\Money`
+deliberately: it decides **how** a `Money` is built, never which library builds it.
+
+Reading a `Money` needs no seam. `getMinorAmount()`, `getCurrency()` and `getAmount()` are calls on
+a value whose type the signature already guarantees, so the cast makes them directly rather than
+growing three accessor methods that would only ever have one implementation.
+
 ## `src/` tree
 
 ```
@@ -146,7 +176,9 @@ src/
 ├── Concerns/                      # model traits (UUID/ULID/NanoID, scopes, …)
 ├── Casts/
 │   ├── CastMoney.php
-│   └── CastDatetime.php
+│   ├── BrickMoneyFactory.php      # the one file that calls brick/money
+│   ├── CastDatetime.php
+│   └── Contracts/
 ├── Observers/
 │   └── AuditObserver.php
 ├── Events/
