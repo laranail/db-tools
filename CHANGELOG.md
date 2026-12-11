@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`HasSchemaOperations::addMissingColumns()`** adds every column of a set that
+  the table does not already have, in one `Schema::table()` call. Four calls to
+  `addColumnIfNotExists()` issue four `ALTER TABLE` statements, and on MySQL and
+  MariaDB an `ALTER` can copy the whole table, so a four-column addition to a
+  large `users` table made four copies of it. The saving is driver-dependent —
+  SQLite emits one `ALTER` per added column however they are declared — so the
+  test measures the helper against an equivalent single blueprint rather than
+  asserting a statement count of one.
+- **`HasSchemaOperations::createTableIfMissing()`**, the counterpart of
+  `dropTablesIfExist()`: it creates the table when absent and leaves an existing
+  one exactly as it is. A package migration that may meet a table the
+  application already owns needs this rather than `Schema::create()`.
+
+  Both take the same trailing `?string $connection` as the rest of the trait and
+  resolve the schema builder once, so the existence check and the write cannot
+  disagree about which connection they mean.
+
 ## [0.1.9] - 2026-10-20
 
 ### Fixed

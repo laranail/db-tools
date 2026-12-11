@@ -70,6 +70,61 @@ trait HasSchemaOperations
     }
 
     /**
+     * Add every column of a set that the table does not already have, in one statement.
+     *
+     * Each key is a column name and each value defines it, receiving the blueprint and that name,
+     * as {@see addColumnIfNotExists} does. Calling that method once per column issues one `ALTER
+     * TABLE` per column, and on MySQL and MariaDB an `ALTER` can copy the whole table, so four
+     * columns on a large `users` table is four copies. This computes the missing set first and
+     * adds them together.
+     *
+     * The table itself must exist: a missing table makes every column look absent, and the
+     * statement then fails on the table rather than silently doing nothing. That is deliberate,
+     * and it matches addColumnIfNotExists.
+     *
+     * @param array<string, Closure> $definitions
+     */
+    protected function addMissingColumns(string $table, array $definitions, ?string $connection = null): void
+    {
+        $schema = ConnectionContext::for($connection)->schema();
+
+        // Resolved before the closure runs, so the check and the add cannot disagree about which
+        // connection they mean.
+        $missing = array_filter(
+            $definitions,
+            static fn (Closure $definition, string $column): bool => ! $schema->hasColumn($table, $column),
+            ARRAY_FILTER_USE_BOTH,
+        );
+
+        if ($missing === []) {
+            return;
+        }
+
+        $schema->table($table, function (Blueprint $blueprint) use ($missing): void {
+            foreach ($missing as $column => $definition) {
+                $definition($blueprint, $column);
+            }
+        });
+    }
+
+    /**
+     * Create a table if it is not there, so a database that already has it is left as it is.
+     *
+     * The counterpart of {@see dropTablesIfExist}, and what a package migration needs when the
+     * application may already have run an earlier copy of it, or may own the table itself.
+     */
+    protected function createTableIfMissing(string $table, Closure $callback, ?string $connection = null): void
+    {
+        $schema = ConnectionContext::for($connection)->schema();
+
+        if ($schema->hasTable($table)) {
+            return;
+        }
+
+        $schema->create($table, $callback);
+    }
+
+    /**
      * Rename a column if it exists.
      */
     protected function renameColumnIfExists(

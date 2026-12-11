@@ -68,7 +68,20 @@ return new class extends Migration
 
     public function up(): void
     {
+        $this->createTableIfMissing('post_revisions', function ($table): void {
+            $table->id();
+            $table->foreignId('post_id')->index();
+            $table->timestamps();
+        });
+
         $this->addColumnIfNotExists('posts', 'summary', fn ($table, $column) => $table->text($column)->nullable());
+
+        // Several columns at once: one statement rather than one per column.
+        $this->addMissingColumns('posts', [
+            'reviewed_at' => fn ($table, $column) => $table->timestamp($column)->nullable(),
+            'reviewed_by' => fn ($table, $column) => $table->foreignId($column)->nullable(),
+        ]);
+
         $this->dropColumnsFromTable('posts', ['legacy_body']);
         $this->dropIndexIfExists('posts', 'posts_slug_index');
     }
@@ -78,12 +91,36 @@ return new class extends Migration
 ```php
 protected function dropColumnsFromTable(string $table, array|string $columns, ?string $connection = null): void;
 protected function addColumnIfNotExists(string $table, string $column, Closure $definition, ?string $connection = null): void;
+protected function addMissingColumns(string $table, array $definitions, ?string $connection = null): void;
+protected function createTableIfMissing(string $table, Closure $callback, ?string $connection = null): void;
 protected function renameColumnIfExists(string $table, string $from, string $to, ?string $connection = null): void;
 protected function dropTablesIfExist(string|array $tables, ?string $connection = null): void;
 protected function dropIndexIfExists(string $table, string|array $index, ?string $connection = null): void;
 ```
 
 Passing `null` for `$connection` uses the default connection.
+
+### Adding several columns at once
+
+`addMissingColumns()` takes a map of column name to definition, keeps the ones
+the table does not already have, and adds them in a single `Schema::table()`
+call. `addColumnIfNotExists()` called four times issues four `ALTER TABLE`
+statements, and on MySQL and MariaDB an `ALTER` can copy the whole table — four
+copies of a large `users` table instead of one pass. How many statements one
+blueprint becomes is the grammar's business: SQLite emits one `ALTER` per added
+column however they are declared, so the saving is real on MySQL, MariaDB and
+PostgreSQL and nil on SQLite.
+
+The table itself must exist. A missing table makes every column look absent and
+the statement then fails on the table, which is deliberate and matches
+`addColumnIfNotExists()`.
+
+### Creating a table only when it is absent
+
+`createTableIfMissing()` is the counterpart of `dropTablesIfExist()`: it creates
+the table when it is not there and leaves an existing one untouched, rows
+included. It is what a package migration needs when the application may already
+have run an earlier copy of it, or may own the table itself.
 
 > **Breaking in 0.6.0.** Every method gained the trailing `?string $connection`
 > parameter. Call sites are unaffected, but a class **overriding** any of these

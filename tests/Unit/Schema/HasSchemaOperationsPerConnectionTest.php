@@ -37,6 +37,8 @@ final class HasSchemaOperationsPerConnectionTest extends TestCase
                 renameColumnIfExists as public;
                 dropTablesIfExist as public;
                 dropIndexIfExists as public;
+                addMissingColumns as public;
+                createTableIfMissing as public;
             }
         };
 
@@ -107,6 +109,30 @@ final class HasSchemaOperationsPerConnectionTest extends TestCase
 
         self::assertFalse(Schema::hasColumn('twin', 'legacy'));
         self::assertTrue(Schema::connection('secondary')->hasColumn('twin', 'legacy'));
+    }
+
+    public function test_add_missing_columns_targets_the_named_connection_only(): void
+    {
+        $this->ops->addMissingColumns('twin', [
+            'first'  => fn (Blueprint $bp, string $column) => $bp->string($column)->nullable(),
+            'second' => fn (Blueprint $bp, string $column) => $bp->string($column)->nullable(),
+        ], 'secondary');
+
+        self::assertTrue(Schema::connection('secondary')->hasColumn('twin', 'first'));
+        self::assertTrue(Schema::connection('secondary')->hasColumn('twin', 'second'));
+        self::assertFalse(Schema::hasColumn('twin', 'first'), 'The default connection must be untouched.');
+        self::assertFalse(Schema::hasColumn('twin', 'second'), 'The default connection must be untouched.');
+    }
+
+    public function test_create_table_if_missing_targets_the_named_connection_only(): void
+    {
+        // `twin` exists on both, so a method ignoring its connection would find a table either way.
+        $this->ops->createTableIfMissing('made_twin', function (Blueprint $t): void {
+            $t->id();
+        }, 'secondary');
+
+        self::assertTrue(Schema::connection('secondary')->hasTable('made_twin'));
+        self::assertFalse(Schema::hasTable('made_twin'), 'The default connection must be untouched.');
     }
 
     #[Override]
