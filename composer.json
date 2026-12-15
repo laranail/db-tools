@@ -40,7 +40,7 @@
         "php": "^8.4.1 || ^8.5",
         "illuminate/database": "^13.0",
         "illuminate/support": "^13.0",
-        "laravel/framework": "^13.0",
+        "laravel/framework": "^13.46",
         "ramsey/uuid": "^4.7",
         "symfony/uid": "^7.0 || ^8.0",
         "laranail/package-tools": "^0.1.15"
