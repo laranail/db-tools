@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed -- `laravel/framework` floor raised to 13.46
+
+- `laravel/framework` now requires `^13.46`. Releases from 13.0.0 to 13.45.x are named by security
+  advisories published on 2026-11-17, 2026-11-24, 2026-12-02 and 2026-12-09, and Composer's security
+  blocking refuses them, so no installation could resolve to them anyway; the constraint now says so.
+
 ### Changed -- `CastMoney` takes its `Money` instances from an injectable factory
 
 - New `Casts\Contracts\MoneyFactoryInterface` (`ofMinorUnits`, `ofMajorUnits`,
