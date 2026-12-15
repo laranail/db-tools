@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
 ### Changed -- `laravel/framework` floor raised to 13.46
 
 - `laravel/framework` now requires `^13.46`. Releases from 13.0.0 to 13.45.x are named by security
@@ -1004,7 +1006,8 @@ was silently not happening.
 - `DbTools::guard()/isAvailable()/tableExists()/whenAvailable()` accessors and `DbToolsFacade`
   `@method` hints; `db-tools.guard.memoize` config.
 
-[Unreleased]: https://github.com/laranail/db-tools/compare/v0.1.9...HEAD
+[Unreleased]: https://github.com/laranail/db-tools/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/laranail/db-tools/compare/v0.1.9...v0.2.0
 [0.1.9]: https://github.com/laranail/db-tools/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/laranail/db-tools/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/laranail/db-tools/compare/v0.1.6...v0.1.7
