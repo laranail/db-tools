@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2027-01-05
+
+### Changed
+
+- The package's author address is now the community inbox, `opensource@simtabi.com`.
+- The issue form's security link now goes to `security@simtabi.com`, the disclosure address.
+
 ## [0.2.0] - 2026-12-15
 
 ### Changed -- `laravel/framework` floor raised to 13.46
@@ -1006,7 +1013,8 @@ was silently not happening.
 - `DbTools::guard()/isAvailable()/tableExists()/whenAvailable()` accessors and `DbToolsFacade`
   `@method` hints; `db-tools.guard.memoize` config.
 
-[Unreleased]: https://github.com/laranail/db-tools/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/laranail/db-tools/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/laranail/db-tools/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/laranail/db-tools/compare/v0.1.9...v0.2.0
 [0.1.9]: https://github.com/laranail/db-tools/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/laranail/db-tools/compare/v0.1.7...v0.1.8
